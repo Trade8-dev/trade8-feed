@@ -72,7 +72,7 @@ graph TD
     BUS -- prints --> BARS[Trade8:Bars]
     BUS -- prints+quotes --> RISK[Trade8:Risk halt/uptick mirror]
     SNAP -- "ServiceCaller (M2M)" --> DESK[Trade8:Desk flatten mark]
-    APP[etrader / Dash RFW] -- "BFF /proxy/trade8/v1/..." --> SNAP
+    APP[etrader / Dash SDUI] -- "BFF /proxy/trade8/v1/..." --> SNAP
     APP -- "SSE /subscribe stream" --> SSE
 ```
 

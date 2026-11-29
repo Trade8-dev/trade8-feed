@@ -220,13 +220,13 @@ erDiagram
 | `GET /v1/feeds` | `trade8:feed:manage` | link wall config |
 | `GET /v1/stream/{symbol}` (SSE) | `trade8:feed:quote:read` | snapshot frame + live frames, per-symbol filter, per-topic seq |
 
-### Admin (RFW `GET /v1/admin/ui/{page}`)
+### Admin (SDUI `GET /v1/admin/ui/{page}`)
 
 | Page | Data endpoint |
 |---|---|
 | `feeds` | `GET /v1/admin/feeds` (link wall) |
 | `sources` | `GET /v1/admin/sources` |
-| `alerts` | `GET /v1/admin/alerts`; ack via `GET|POST /v1/admin/alerts/{id}/ack` (RFW POST-alias) |
+| `alerts` | `GET /v1/admin/alerts`; ack via `GET|POST /v1/admin/alerts/{id}/ack` (SDUI POST-alias) |
 
 Plus the shared Shield policy-admin API block.
 

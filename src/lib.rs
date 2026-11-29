@@ -5,7 +5,7 @@
 
 //! trade8-feed library surface - the engine + store modules shared by
 //! the service binary and the latency harness integration test.
-//! `admin_ui` (RFW pages) and the handlers live in the binary only -
+//! `admin_ui` (SDUI pages) and the handlers live in the binary only -
 //! they need `FeedState` which is bin-local.
 
 pub mod core;

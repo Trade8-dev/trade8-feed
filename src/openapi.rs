@@ -98,7 +98,7 @@ pub mod w {
         get,
         path = "/v1/admin/ui/{page}",
         responses(
-            (status = 200, description = "OK", body = sentin8::rfw::AdminUiResponse),
+            (status = 200, description = "OK", body = sentin8::sdui::AdminUiResponse),
             (status = 404, description = "Unknown page"),
         ),
         security(),
@@ -233,12 +233,12 @@ pub mod w {
         trade8::contracts::Bar,
         trade8::contracts::BarInterval,
         crate::store::FeedLinkRow,
-        sentin8::rfw::AdminUiResponse,
+        sentin8::sdui::AdminUiResponse,
     )),
     security(),
     tags(
         (name = "feed", description = "Trade8:Feed - market data + alerts"),
-        (name = "trade8-admin", description = "Trade8 admin surface (RFW)"),
+        (name = "trade8-admin", description = "Trade8 admin surface (SDUI)"),
         (name = "policy", description = "Shield policy administration (shared surface)"),
     ),
 )]
