@@ -173,6 +173,22 @@ pub mod w {
     )]
     pub async fn admin_ack_alert_post() {}
 
+    /// Spec wrapper for `sandbox_simulate_market_data`.
+    #[utoipa::path(
+        post,
+        path = "/v1/sandbox/market-data/simulate",
+        request_body = crate::dtos::MarketDataSimulateRequest,
+        responses(
+            (status = 200, description = "The scripted path and the published quotes", body = crate::dtos::MarketDataSimulateResponse),
+            (status = 403, description = "Forbidden"),
+            (status = 404, description = "Unknown symbol"),
+            (status = 422, description = "Unknown scene or a malformed price"),
+        ),
+        security(),
+        tag = "sandbox",
+    )]
+    pub async fn sandbox_simulate_market_data() {}
+
     /// Spec wrapper for the inline health closure.
     #[utoipa::path(
         get,
@@ -195,6 +211,7 @@ pub mod w {
         crate::openapi::w::list_alerts,
         crate::openapi::w::create_alert,
         crate::openapi::w::list_feeds,
+        crate::openapi::w::sandbox_simulate_market_data,
         crate::openapi::w::sse_symbol,
         crate::openapi::w::get_admin_ui,
         crate::openapi::w::admin_feeds,
@@ -227,6 +244,8 @@ pub mod w {
         crate::dtos::CreateAlertRequest,
         crate::dtos::AckResponse,
         crate::dtos::FeedLinksResponse,
+        crate::dtos::MarketDataSimulateRequest,
+        crate::dtos::MarketDataSimulateResponse,
         trade8::contracts::QuoteUpdate,
         trade8::contracts::Price,
         trade8::contracts::Qty,

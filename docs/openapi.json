@@ -7,7 +7,7 @@
       "name": "MIT OR Apache-2.0",
       "identifier": "MIT OR Apache-2.0"
     },
-    "version": "0.1.0"
+    "version": "1.0.0"
   },
   "paths": {
     "/v1/admin/alerts": {
@@ -868,6 +868,47 @@
         "security": []
       }
     },
+    "/v1/sandbox/market-data/simulate": {
+      "post": {
+        "tags": [
+          "sandbox"
+        ],
+        "summary": "Spec wrapper for `sandbox_simulate_market_data`.",
+        "operationId": "sandbox_simulate_market_data",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarketDataSimulateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The scripted path and the published quotes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketDataSimulateResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Unknown symbol"
+          },
+          "422": {
+            "description": "Unknown scene or a malformed price"
+          }
+        },
+        "security": []
+      }
+    },
     "/v1/stream/{symbol}": {
       "get": {
         "tags": [
@@ -1493,7 +1534,7 @@
       },
       "HealthInfo": {
         "type": "object",
-        "description": "Liveness/build identity (OAPEC-9 typed body).",
+        "description": "Liveness/build identity (typed body).",
         "required": [
           "status",
           "service",
@@ -1516,6 +1557,101 @@
           "version": {
             "type": "string",
             "description": "The build version."
+          }
+        }
+      },
+      "MarketDataSimulateRequest": {
+        "type": "object",
+        "description": "One run of the market data simulator (SIM-4): a scripted price path for a\nsymbol with a controlled shock, published through the feed's own quote\nroute.",
+        "required": [
+          "symbol",
+          "scene",
+          "base_price"
+        ],
+        "properties": {
+          "base_price": {
+            "type": "string",
+            "description": "The base price, in the symbol's currency (decimal text, e.g.\n`\"123.45\"`)."
+          },
+          "scene": {
+            "type": "string",
+            "description": "The scene to play: `stable`, `shock` or `rally`."
+          },
+          "shock_bps": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The scene's move in basis points of the base price."
+          },
+          "steps": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "How many points the scripted path carries (at least one).",
+            "minimum": 0
+          },
+          "symbol": {
+            "type": "string",
+            "description": "The symbol the scripted path is for."
+          }
+        }
+      },
+      "MarketDataSimulateResponse": {
+        "type": "object",
+        "description": "The simulator's answer: the path it played and the packets it published.",
+        "required": [
+          "simulated",
+          "symbol",
+          "scene",
+          "prices",
+          "low",
+          "high",
+          "published"
+        ],
+        "properties": {
+          "high": {
+            "type": "string",
+            "description": "The highest scripted price."
+          },
+          "low": {
+            "type": "string",
+            "description": "The lowest scripted price."
+          },
+          "prices": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The scripted prices, in order, at the feed's scale."
+          },
+          "published": {
+            "type": "integer",
+            "description": "How many quote packets were published through the engine.",
+            "minimum": 0
+          },
+          "quote": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/QuoteUpdate",
+                "description": "The quote the feed now serves for the symbol (the last path point)."
+              }
+            ]
+          },
+          "scene": {
+            "type": "string"
+          },
+          "simulated": {
+            "type": "boolean"
+          },
+          "symbol": {
+            "type": "string"
           }
         }
       },

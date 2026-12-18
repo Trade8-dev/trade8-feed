@@ -257,4 +257,99 @@ pub(crate) const HANDLER_ACTIONS: &[&str] = &[
     "trade8:feed:depth:read",
     "trade8:feed:manage",
     "trade8:feed:quote:read",
+    "trade8:feed:sandbox:write",
 ];
+
+/// SIM-4: the market data simulator is gated, standard-shaped and publishes
+/// through the feed's own quote path.
+#[test]
+fn the_market_data_simulator_is_gated_and_publishes_through_the_quote_path() {
+    let src = |name: &str| {
+        std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(name))
+            .unwrap_or_else(|e| panic!("{name}: {e}"))
+    };
+
+    let main = src("src/main.rs");
+    assert!(
+        main.contains("TRADE8_FEED_FEATURE_SANDBOX"),
+        "the sandbox gate is off by default and read from the environment"
+    );
+    let start = main
+        .find("pub(crate) async fn sandbox_simulate_market_data(")
+        .expect("the market data simulator handler");
+    let rest = &main[start..];
+    let end = rest.find("\n/// ").unwrap_or(rest.len());
+    let body = &rest[..end];
+    assert!(
+        body.contains("if !sandbox_enabled()"),
+        "the simulator answers only when the sandbox gate is on"
+    );
+    assert!(
+        body.contains("trade8:feed:sandbox:write"),
+        "the simulator is behind its own Shield action"
+    );
+    assert!(
+        body.contains("packets_for(") && body.contains("ingest_packet("),
+        "the scripted packets go through the feed's normalizer"
+    );
+    assert!(
+        body.contains("insert_outbox_event("),
+        "the scripted quote reaches the bus like a venue's"
+    );
+    assert!(
+        body.contains("unknown symbol"),
+        "a scripted quote for a symbol the feed does not know is refused"
+    );
+
+    let sim = src("src/market_data_simulator.rs");
+    assert!(
+        sim.contains("pub const SIMULATED: bool = true;"),
+        "the module is marked simulated"
+    );
+    assert!(
+        sim.contains("build_itch_bbo"),
+        "the scripted quotes are the feed's own ITCH BBO packets"
+    );
+
+    let server = src("src/main.rs");
+    assert!(
+        server.contains("/v1/sandbox/market-data/simulate"),
+        "the simulator route is served"
+    );
+    let reg = src("src/registration.rs");
+    assert!(
+        reg.contains("trade8:feed:sandbox:write"),
+        "the simulator scope is declared and mirrored"
+    );
+}
+
+/// SIM-4: the scripted path is deterministic, a shock falls the price by the
+/// scripted basis points, and the book keeps the bid below the ask.
+#[test]
+fn the_scripted_price_path_is_deterministic_and_well_formed() {
+    use trade8::feed_adapters::{parse_itch_record, RawRecord};
+    use trade8_feed_server::market_data_simulator::{packets_for, PricePath, Scene};
+
+    let a = PricePath::for_scene(Scene::Shock, 1_000_000, 1500, 4);
+    let b = PricePath::for_scene(Scene::Shock, 1_000_000, 1500, 4);
+    assert_eq!(a.prices(), b.prices(), "the same scene gives the same path");
+    let prices = a.prices();
+    assert_eq!(prices[0], 1_000_000);
+    assert_eq!(prices[1], 850_000, "a 1500 bp shock falls the price 15%");
+    assert_eq!(prices[3], 1_000_000, "the path recovers by its last point");
+
+    for i in 0..a.steps_bps.len() {
+        let (bid, ask) = a.book_at(i);
+        assert!(bid < ask, "bid {bid} must be below ask {ask}");
+    }
+    let packets = packets_for("AAPL", &a, 7);
+    assert_eq!(packets.len(), 4);
+    let parsed = parse_itch_record(&packets[1]).expect("the scripted packet parses");
+    match &parsed[0] {
+        RawRecord::Bbo { bid_px, ask_px, .. } => {
+            assert_eq!(*bid_px, a.book_at(1).0);
+            assert_eq!(*ask_px, a.book_at(1).1);
+        }
+        other => panic!("expected a BBO record, got {other:?}"),
+    }
+}

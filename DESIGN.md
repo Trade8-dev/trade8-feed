@@ -219,6 +219,7 @@ erDiagram
 | `GET /v1/alerts` · `POST /v1/alerts` | `trade8:feed:quote:read` | self rules |
 | `GET /v1/feeds` | `trade8:feed:manage` | link wall config |
 | `GET /v1/stream/{symbol}` (SSE) | `trade8:feed:quote:read` | snapshot frame + live frames, per-symbol filter, per-topic seq |
+| `POST /v1/sandbox/market-data/simulate` | `trade8:feed:sandbox:write` | SIM-4 - the market data simulator; behind the sandbox gate |
 
 ### Admin (SDUI `GET /v1/admin/ui/{page}`)
 
@@ -243,6 +244,32 @@ Plus the shared Shield policy-admin API block.
 | Consumed | `trade8:feed:quote:updated` (Func trigger: `trade8-price-alerts`) | tenant-authored complex conditions |
 
 (Outbox → relay → consumers: see §2 lifecycle diagram.)
+
+**The market data simulator** (`market_data_simulator`, SIM-4). The
+simulator plays a venue: it publishes a scripted price path per symbol with a
+controlled shock, through the feed's own quote route. The script is pure - no
+I/O, no clock, no randomness - so the same scene produces the same prices and
+the same packets every run, and it is marked `SIMULATED`.
+
+A path is a base price (in the feed's scaled ×10⁴ units) and a list of steps
+in basis points of that base, so a `-1500` shock step falls the price by
+fifteen percent of its base without compounding. Three scenes: `stable` (the
+price holds), `shock` (the price steps down by the shock and recovers by the
+last point) and `rally` (a steady climb). Each point becomes an ITCH BBO
+record (`trade8::feed_adapters::build_itch_bbo`) with a fixed spread around
+the price, the bid always below the ask - the same packet the live venue
+adapters emit, so the normalizer ingests the scripted quotes exactly as it
+ingests a real feed's.
+
+`POST /v1/sandbox/market-data/simulate` builds the packets, ingests them into
+the engine (so `GET /v1/quotes/{symbol}` serves the scripted prices and the
+SSE stream fans them out), writes the quote events to the outbox as a venue's
+quotes would, and answers the path with its low and high. The symbol must be
+one the feed already registers: a scripted quote for an unknown symbol would
+be a price nobody could have quoted. The route is reachable only where the
+sandbox feature gate is on (`TRADE8_FEED_FEATURE_SANDBOX`, off by default) and
+behind `trade8:feed:sandbox:write`, so a production deployment never serves a
+scripted price as a venue's.
 
 ## 5. Cross-Cutting Concerns
 

@@ -10,6 +10,7 @@
 
 pub mod core;
 pub mod dtos;
+pub mod market_data_simulator;
 pub mod openapi;
 
 // The utoipa dump for registration::print - mirrored from main.rs; the lib

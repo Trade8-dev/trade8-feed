@@ -8,7 +8,6 @@
 //! Output via `--print-registration`. Scopes per master design §9; pages
 //! per feed design §8.
 
-
 use sentin8::registration::{
     AdminScope, AdminUi, AdminUiPage, ErrorCode, M2mGrant, PgRole, PolicySetDecl, Registration,
     RelationDecl, SqlMigration,
@@ -16,7 +15,7 @@ use sentin8::registration::{
 
 /// The Shield text of the declared scope-mirror set - public so the
 /// policy wiring tests assert against the REAL seed.
-pub const SCOPE_MIRROR_POLICIES: &str = "permit(principal, action == Action::\"trade8:feed:depth:read\", resource) when { principal.scopes.contains(\"trade8:feed:depth:read\") };\npermit(principal, action == Action::\"trade8:feed:depth:read\", resource) when { principal.scopes.contains(\"sentin8:sys:admin\") };\npermit(principal, action == Action::\"trade8:feed:depth:read\", resource) when { principal.scopes.contains(\"sentin8:sys:org:admin\") };\npermit(principal, action == Action::\"trade8:feed:depth:read\", resource) when { principal.scopes.contains(\"sentin8:sys:env:admin\") };\npermit(principal, action == Action::\"trade8:feed:manage\", resource) when { principal.scopes.contains(\"trade8:feed:manage\") };\npermit(principal, action == Action::\"trade8:feed:manage\", resource) when { principal.scopes.contains(\"sentin8:sys:admin\") };\npermit(principal, action == Action::\"trade8:feed:manage\", resource) when { principal.scopes.contains(\"sentin8:sys:org:admin\") };\npermit(principal, action == Action::\"trade8:feed:manage\", resource) when { principal.scopes.contains(\"sentin8:sys:env:admin\") };\npermit(principal, action == Action::\"trade8:feed:quote:read\", resource) when { principal.scopes.contains(\"trade8:feed:depth:read\") };\npermit(principal, action == Action::\"trade8:feed:quote:read\", resource) when { principal.scopes.contains(\"trade8:feed:manage\") };\npermit(principal, action == Action::\"trade8:feed:quote:read\", resource) when { principal.scopes.contains(\"trade8:feed:quote:read\") };\npermit(principal, action == Action::\"trade8:feed:quote:read\", resource) when { principal.scopes.contains(\"sentin8:sys:admin\") };\npermit(principal, action == Action::\"trade8:feed:quote:read\", resource) when { principal.scopes.contains(\"sentin8:sys:org:admin\") };\npermit(principal, action == Action::\"trade8:feed:quote:read\", resource) when { principal.scopes.contains(\"sentin8:sys:env:admin\") };";
+pub const SCOPE_MIRROR_POLICIES: &str = "permit(principal, action == Action::\"trade8:feed:depth:read\", resource) when { principal.scopes.contains(\"trade8:feed:depth:read\") };\npermit(principal, action == Action::\"trade8:feed:depth:read\", resource) when { principal.scopes.contains(\"sentin8:sys:admin\") };\npermit(principal, action == Action::\"trade8:feed:depth:read\", resource) when { principal.scopes.contains(\"sentin8:sys:org:admin\") };\npermit(principal, action == Action::\"trade8:feed:depth:read\", resource) when { principal.scopes.contains(\"sentin8:sys:env:admin\") };\npermit(principal, action == Action::\"trade8:feed:manage\", resource) when { principal.scopes.contains(\"trade8:feed:manage\") };\npermit(principal, action == Action::\"trade8:feed:manage\", resource) when { principal.scopes.contains(\"sentin8:sys:admin\") };\npermit(principal, action == Action::\"trade8:feed:manage\", resource) when { principal.scopes.contains(\"sentin8:sys:org:admin\") };\npermit(principal, action == Action::\"trade8:feed:manage\", resource) when { principal.scopes.contains(\"sentin8:sys:env:admin\") };\npermit(principal, action == Action::\"trade8:feed:quote:read\", resource) when { principal.scopes.contains(\"trade8:feed:depth:read\") };\npermit(principal, action == Action::\"trade8:feed:quote:read\", resource) when { principal.scopes.contains(\"trade8:feed:manage\") };\npermit(principal, action == Action::\"trade8:feed:quote:read\", resource) when { principal.scopes.contains(\"trade8:feed:quote:read\") };\npermit(principal, action == Action::\"trade8:feed:quote:read\", resource) when { principal.scopes.contains(\"sentin8:sys:admin\") };\npermit(principal, action == Action::\"trade8:feed:quote:read\", resource) when { principal.scopes.contains(\"sentin8:sys:org:admin\") };\npermit(principal, action == Action::\"trade8:feed:quote:read\", resource) when { principal.scopes.contains(\"sentin8:sys:env:admin\") };\npermit(principal, action == Action::\"trade8:feed:sandbox:write\", resource) when { principal.scopes.contains(\"trade8:feed:sandbox:write\") };\npermit(principal, action == Action::\"trade8:feed:sandbox:write\", resource) when { principal.scopes.contains(\"trade8:feed:manage\") };\npermit(principal, action == Action::\"trade8:feed:sandbox:write\", resource) when { principal.scopes.contains(\"sentin8:sys:admin\") };\npermit(principal, action == Action::\"trade8:feed:sandbox:write\", resource) when { principal.scopes.contains(\"sentin8:sys:org:admin\") };\npermit(principal, action == Action::\"trade8:feed:sandbox:write\", resource) when { principal.scopes.contains(\"sentin8:sys:env:admin\") };";
 
 /// Default declarative policy set (Sentin8:Policy design §3.2/§3.4,
 /// seeded by `vertical enroll` as `origin='platform'`, `mode='enforced'`):
@@ -72,6 +71,12 @@ const ADMIN_SCOPES: &[AdminScope] = &[
     AdminScope::Typed {
         role: "trade8:admin",
         scope: "trade8:alert:ack",
+    },
+    // SIM-4: the market data simulator (a demonstration-only surface, behind
+    // the sandbox feature gate).
+    AdminScope::Typed {
+        role: "trade8:admin",
+        scope: "trade8:feed:sandbox:write",
     },
     // Policy-admin surface (policy design §3.6; principles §6.0b per-service scope).
     AdminScope::Typed {
@@ -193,9 +198,8 @@ const M2M_GRANTS: &[M2mGrant] = &[
 
 const SQL_1_INIT: &str = include_str!("../sql/init.sql");
 
-
 pub fn print(section: Option<String>) -> anyhow::Result<()> {
-        // The utoipa dump is a binary-crate static (main.rs): test harnesses
+    // The utoipa dump is a binary-crate static (main.rs): test harnesses
     // embedding this file carry neither the static nor the openapi module
     // and never print a spec.
     #[cfg(not(test))]
