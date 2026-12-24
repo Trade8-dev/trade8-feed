@@ -69,45 +69,6 @@ pub struct AckResponse {
     pub status: String,
 }
 
-/// One run of the market data simulator (SIM-4): a scripted price path for a
-/// symbol with a controlled shock, published through the feed's own quote
-/// route.
-#[derive(Debug, serde::Deserialize, utoipa::ToSchema)]
-pub struct MarketDataSimulateRequest {
-    /// The symbol the scripted path is for.
-    pub symbol: String,
-    /// The scene to play: `stable`, `shock` or `rally`.
-    pub scene: String,
-    /// The base price, in the symbol's currency (decimal text, e.g.
-    /// `"123.45"`).
-    pub base_price: String,
-    /// The scene's move in basis points of the base price.
-    #[serde(default)]
-    pub shock_bps: Option<i32>,
-    /// How many points the scripted path carries (at least one).
-    #[serde(default)]
-    pub steps: Option<u32>,
-}
-
-/// The simulator's answer: the path it played and the packets it published.
-#[derive(Debug, serde::Serialize, utoipa::ToSchema)]
-pub struct MarketDataSimulateResponse {
-    pub simulated: bool,
-    pub symbol: String,
-    pub scene: String,
-    /// The scripted prices, in order, at the feed's scale.
-    pub prices: Vec<String>,
-    /// The lowest scripted price.
-    pub low: String,
-    /// The highest scripted price.
-    pub high: String,
-    /// How many quote packets were published through the engine.
-    pub published: usize,
-    /// The quote the feed now serves for the symbol (the last path point).
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub quote: Option<trade8::contracts::QuoteUpdate>,
-}
-
 /// Feed links list envelope.
 #[derive(Debug, serde::Serialize, utoipa::ToSchema)]
 pub struct FeedLinksResponse {

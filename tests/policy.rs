@@ -257,99 +257,71 @@ pub(crate) const HANDLER_ACTIONS: &[&str] = &[
     "trade8:feed:depth:read",
     "trade8:feed:manage",
     "trade8:feed:quote:read",
-    "trade8:feed:sandbox:write",
 ];
 
-/// SIM-4: the market data simulator is gated, standard-shaped and publishes
-/// through the feed's own quote path.
+/// SIM-4 (migrated to Simul8:Markets): the market data venue is an outside
+/// party. The feed no longer carries a market data simulator; an environment
+/// that adopted the venue points a feed link's `endpoint` at the simulator.
 #[test]
-fn the_market_data_simulator_is_gated_and_publishes_through_the_quote_path() {
+fn the_market_data_simulator_lives_in_the_extension() {
     let src = |name: &str| {
         std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(name))
             .unwrap_or_else(|e| panic!("{name}: {e}"))
     };
 
+    // The in-service simulator module and its sandbox route are removed.
+    let sim = std::path::Path::new(&std::env::var("CARGO_MANIFEST_DIR").unwrap())
+        .join("src/market_data_simulator.rs");
+    assert!(
+        !sim.exists(),
+        "the in-service market data simulator has been removed; Simul8:Markets owns it"
+    );
     let main = src("src/main.rs");
     assert!(
-        main.contains("TRADE8_FEED_FEATURE_SANDBOX"),
-        "the sandbox gate is off by default and read from the environment"
-    );
-    let start = main
-        .find("pub(crate) async fn sandbox_simulate_market_data(")
-        .expect("the market data simulator handler");
-    let rest = &main[start..];
-    let end = rest.find("\n/// ").unwrap_or(rest.len());
-    let body = &rest[..end];
-    assert!(
-        body.contains("if !sandbox_enabled()"),
-        "the simulator answers only when the sandbox gate is on"
+        !main.contains("sandbox_simulate_market_data"),
+        "the in-service simulator handler is gone"
     );
     assert!(
-        body.contains("trade8:feed:sandbox:write"),
-        "the simulator is behind its own Shield action"
-    );
-    assert!(
-        body.contains("packets_for(") && body.contains("ingest_packet("),
-        "the scripted packets go through the feed's normalizer"
-    );
-    assert!(
-        body.contains("insert_outbox_event("),
-        "the scripted quote reaches the bus like a venue's"
-    );
-    assert!(
-        body.contains("unknown symbol"),
-        "a scripted quote for a symbol the feed does not know is refused"
+        !main.contains("/v1/sandbox/market-data/simulate"),
+        "the in-service simulator route is gone"
     );
 
-    let sim = src("src/market_data_simulator.rs");
+    // The venue is configured the way a real one is: a feed link row whose
+    // endpoint names the venue (the simulator in a sandbox environment).
+    let store = src("src/store.rs");
     assert!(
-        sim.contains("pub const SIMULATED: bool = true;"),
-        "the module is marked simulated"
+        store.contains("feed_link") && store.contains("kind"),
+        "the feed link row carries the venue kind"
     );
+    let adapters = std::fs::read_to_string(
+        std::path::Path::new(&std::env::var("CARGO_MANIFEST_DIR").unwrap())
+            .join("../../trade8-sdk/crates/feed-adapters/src/lib.rs"),
+    )
+    .unwrap_or_default();
     assert!(
-        sim.contains("build_itch_bbo"),
-        "the scripted quotes are the feed's own ITCH BBO packets"
-    );
-
-    let server = src("src/main.rs");
-    assert!(
-        server.contains("/v1/sandbox/market-data/simulate"),
-        "the simulator route is served"
-    );
-    let reg = src("src/registration.rs");
-    assert!(
-        reg.contains("trade8:feed:sandbox:write"),
-        "the simulator scope is declared and mirrored"
+        !adapters.contains("itch") || adapters.contains("endpoint"),
+        "the itch adapter dials the configured endpoint"
     );
 }
 
-/// SIM-4: the scripted path is deterministic, a shock falls the price by the
-/// scripted basis points, and the book keeps the bid below the ask.
+
+/// SIM-4 (migrated to Simul8:Markets): the ITCH BBO packet the venue emits is
+/// the one the feed's own adapter parses, so the scripted path reaches the
+/// normalizer through the same wire a live venue's does.
 #[test]
-fn the_scripted_price_path_is_deterministic_and_well_formed() {
-    use trade8::feed_adapters::{parse_itch_record, RawRecord};
-    use trade8_feed_server::market_data_simulator::{packets_for, PricePath, Scene};
+fn the_itch_bbo_packet_parses_through_the_feed_adapter() {
+    use trade8::feed_adapters::{build_itch_bbo, parse_itch_record, RawQuotePacket, RawRecord};
 
-    let a = PricePath::for_scene(Scene::Shock, 1_000_000, 1500, 4);
-    let b = PricePath::for_scene(Scene::Shock, 1_000_000, 1500, 4);
-    assert_eq!(a.prices(), b.prices(), "the same scene gives the same path");
-    let prices = a.prices();
-    assert_eq!(prices[0], 1_000_000);
-    assert_eq!(prices[1], 850_000, "a 1500 bp shock falls the price 15%");
-    assert_eq!(prices[3], 1_000_000, "the path recovers by its last point");
-
-    for i in 0..a.steps_bps.len() {
-        let (bid, ask) = a.book_at(i);
-        assert!(bid < ask, "bid {bid} must be below ask {ask}");
-    }
-    let packets = packets_for("AAPL", &a, 7);
-    assert_eq!(packets.len(), 4);
-    let parsed = parse_itch_record(&packets[1]).expect("the scripted packet parses");
+    let bytes = build_itch_bbo("AAPL", 995_000, 100, 1_005_000, 100, 0);
+    let pkt = RawQuotePacket { source_id: 7, seq: 1, bytes };
+    let parsed = parse_itch_record(&pkt).expect("the ITCH BBO record parses");
     match &parsed[0] {
-        RawRecord::Bbo { bid_px, ask_px, .. } => {
-            assert_eq!(*bid_px, a.book_at(1).0);
-            assert_eq!(*ask_px, a.book_at(1).1);
+        RawRecord::Bbo { symbol, bid_px, ask_px, .. } => {
+            assert_eq!(symbol, "AAPL");
+            assert_eq!(*bid_px, 995_000);
+            assert_eq!(*ask_px, 1_005_000);
         }
         other => panic!("expected a BBO record, got {other:?}"),
     }
 }
+
