@@ -259,7 +259,7 @@ pub(crate) const HANDLER_ACTIONS: &[&str] = &[
     "trade8:feed:quote:read",
 ];
 
-/// SIM-4 (migrated to Simul8:Markets): the market data venue is an outside
+/// (migrated to Simul8:Markets): the market data venue is an outside
 /// party. The feed no longer carries a market data simulator; an environment
 /// that adopted the venue points a feed link's `endpoint` at the simulator.
 #[test]
@@ -305,7 +305,7 @@ fn the_market_data_simulator_lives_in_the_extension() {
 }
 
 
-/// SIM-4 (migrated to Simul8:Markets): the ITCH BBO packet the venue emits is
+/// (migrated to Simul8:Markets): the ITCH BBO packet the venue emits is
 /// the one the feed's own adapter parses, so the scripted path reaches the
 /// normalizer through the same wire a live venue's does.
 #[test]

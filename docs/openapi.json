@@ -1562,7 +1562,7 @@
       },
       "MarketDataSimulateRequest": {
         "type": "object",
-        "description": "One run of the market data simulator (SIM-4): a scripted price path for a\nsymbol with a controlled shock, published through the feed's own quote\nroute.",
+        "description": "One run of the market data simulator a scripted price path for a\nsymbol with a controlled shock, published through the feed's own quote\nroute.",
         "required": [
           "symbol",
           "scene",

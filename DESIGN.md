@@ -219,7 +219,7 @@ erDiagram
 | `GET /v1/alerts` · `POST /v1/alerts` | `trade8:feed:quote:read` | self rules |
 | `GET /v1/feeds` | `trade8:feed:manage` | link wall config |
 | `GET /v1/stream/{symbol}` (SSE) | `trade8:feed:quote:read` | snapshot frame + live frames, per-symbol filter, per-topic seq |
-| `POST /v1/sandbox/market-data/simulate` | `trade8:feed:sandbox:write` | SIM-4 - the market data simulator; behind the sandbox gate |
+| `POST /v1/sandbox/market-data/simulate` | `trade8:feed:sandbox:write` | - the market data simulator; behind the sandbox gate |
 
 ### Admin (SDUI `GET /v1/admin/ui/{page}`)
 
@@ -245,7 +245,7 @@ Plus the shared Shield policy-admin API block.
 
 (Outbox → relay → consumers: see §2 lifecycle diagram.)
 
-**The market data simulator** (`market_data_simulator`, SIM-4). The
+**The market data simulator** (`market_data_simulator`). The
 simulator plays a venue: it publishes a scripted price path per symbol with a
 controlled shock, through the feed's own quote route. The script is pure - no
 I/O, no clock, no randomness - so the same scene produces the same prices and
